@@ -113,7 +113,7 @@ export function LibraryView() {
       onDrop={(e) => { e.preventDefault(); setFileOver(false); void importer.run([...e.dataTransfer.files].filter(isPdf)); }}
     >
       {importer.element}
-      <header className="safe-top shrink-0 px-6 pt-4 pb-2">
+      <header className="shrink-0 px-6 pt-[calc(env(safe-area-inset-top)+1rem)] pb-2">
         <div className="flex min-h-11 items-center gap-2">
           {current && <IconButton label={t('common.back')} onClick={() => ui.openFolder(current.parentId)}><Icon name="back" /></IconButton>}
           <div className="min-w-0 flex-1">{breadcrumb}</div>

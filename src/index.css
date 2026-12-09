@@ -72,7 +72,10 @@
 
 /* ---------- Base ---------- */
 @layer base {
-html, body, #root { height: 100%; }
+html { height: 100%; }
+/* iPadOS Home Screen apps can report 100% as the screen minus the status bar,
+   leaving a blank strip at the bottom: size the app to the real screen instead. */
+body, #root { height: 100vh; height: 100dvh; }
 body {
   margin: 0;
   background: var(--bg);
