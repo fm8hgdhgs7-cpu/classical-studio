@@ -2,16 +2,18 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 
 // BASE_PATH lets the same build be served from a sub-folder (e.g. GitHub Pages).
 const base = process.env.BASE_PATH ?? './';
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 export default defineConfig({
   base,
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  worker: { format: 'es' },
-  build: { target: 'safari16', chunkSizeWarningLimit: 1500 },
+  build: { target: 'safari15', chunkSizeWarningLimit: 2500 },
   plugins: [
     react(),
     tailwindcss(),
@@ -20,15 +22,15 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['apple-touch-icon.png', 'icon.svg'],
       manifest: {
-        name: 'Classical Studio',
-        short_name: 'Classical Studio',
-        description: 'Montaggio audio e video per musicisti classici',
+        name: 'Classico',
+        short_name: 'Classico',
+        description: 'Sheet music, annotations, metronome, tuner and practice planner for classical musicians',
         display: 'standalone',
         orientation: 'any',
         start_url: '.',
         scope: '.',
-        background_color: '#0b0b0d',
-        theme_color: '#0b0b0d',
+        background_color: '#f6f8f9',
+        theme_color: '#0e9fb3',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -36,7 +38,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The whole app (including the PDF.js worker) is precached: it opens with no connection.
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: 'index.html',
       },

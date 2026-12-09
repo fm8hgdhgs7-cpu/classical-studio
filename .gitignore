@@ -3,3 +3,5 @@ dist
 *.log
 .DS_Store
 *.zip
+tsconfig.tsbuildinfo
+tests/e2e/out
