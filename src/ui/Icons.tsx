@@ -1,49 +1,101 @@
-/** Minimal SF-Symbols-like stroke icons. */
-import type { SVGProps } from 'react';
+/** Minimal line icons (24 × 24, 1.7 stroke), in the spirit of SF Symbols. */
+const P: Record<string, string> = {
+  home: 'M3.5 10.5 12 4l8.5 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-6h-5.6v6H5a1.5 1.5 0 0 1-1.5-1.5z',
+  library: 'M4 4.5h4v15H4zM9.5 4.5h4v15h-4zM15.2 5.6l3.8-1 3.6 13.9-3.8 1z',
+  practice: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.6 2.2M9.5 2.8h5',
+  search: 'M10.8 17.6a6.8 6.8 0 1 0 0-13.6 6.8 6.8 0 0 0 0 13.6zM15.8 15.8 21 21',
+  recent: 'M12 21a9 9 0 1 0-8.4-5.8M3 20.5v-5h5M12 7.5V12l3 2',
+  star: 'm12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z',
+  settings: 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 13.5l1.6 1.2-1.8 3.1-1.9-.7a7.5 7.5 0 0 1-2.2 1.3l-.3 2h-3.6l-.3-2a7.5 7.5 0 0 1-2.2-1.3l-1.9.7-1.8-3.1 1.6-1.2a7.6 7.6 0 0 1 0-3l-1.6-1.2 1.8-3.1 1.9.7a7.5 7.5 0 0 1 2.2-1.3l.3-2h3.6l.3 2a7.5 7.5 0 0 1 2.2 1.3l1.9-.7 1.8 3.1-1.6 1.2a7.6 7.6 0 0 1 0 3z',
+  folder: 'M3 7.2A2.2 2.2 0 0 1 5.2 5h4.1l2 2.2h7.5A2.2 2.2 0 0 1 21 9.4v8.4a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 17.8z',
+  folderPlus: 'M3 7.2A2.2 2.2 0 0 1 5.2 5h4.1l2 2.2h7.5A2.2 2.2 0 0 1 21 9.4v8.4a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 17.8zM12 10.5v6M9 13.5h6',
+  doc: 'M6.5 3h7.2L18 7.3V19.5a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3zM13.5 3v4.5H18',
+  import: 'M12 3.5v11M7.5 10 12 14.5 16.5 10M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
+  chevronLeft: 'M15 5l-7 7 7 7',
+  chevronRight: 'm9 5 7 7-7 7',
+  chevronDown: 'm5 9 7 7 7-7',
+  ellipsis: 'M6 12h.01M12 12h.01M18 12h.01',
+  pencil: 'M4 20l1-4.2L15.8 5a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19zM14 6.8l3.2 3.2',
+  highlighter: 'm9 15-3.5 3.5H3l2.5-2.5M9 15l-2-2 8.6-8.6a1.9 1.9 0 0 1 2.7 0l.3.3a1.9 1.9 0 0 1 0 2.7L10 16zM12.5 19.5h8',
+  eraser: 'm8.5 19.5-4-4a1.8 1.8 0 0 1 0-2.6l8.6-8.6a1.8 1.8 0 0 1 2.6 0l4 4a1.8 1.8 0 0 1 0 2.6L12.5 19.5zM8.5 19.5H20M9 9.5l5.5 5.5',
+  undo: 'M9 14 4.5 9.5 9 5M5 9.5h9.5a5 5 0 0 1 0 10H11',
+  redo: 'M15 14l4.5-4.5L15 5M19 9.5H9.5a5 5 0 0 0 0 10H13',
+  grid: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
+  list: 'M8.5 6.5H20M8.5 12H20M8.5 17.5H20M4 6.5h.01M4 12h.01M4 17.5h.01',
+  sort: 'M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5',
+  select: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.2l2.7 2.7L16 9.6',
+  trash: 'M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l.8 12.6a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12.6M10 10.5v6M14 10.5v6',
+  move: 'M3 7.2A2.2 2.2 0 0 1 5.2 5h4.1l2 2.2h7.5A2.2 2.2 0 0 1 21 9.4v8.4a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 17.8zM9 13.5h6M12.5 11l2.5 2.5-2.5 2.5',
+  duplicate: 'M8.5 8.5h10a1.5 1.5 0 0 1 1.5 1.5v9.5a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 7 19.5V10a1.5 1.5 0 0 1 1.5-1.5zM16.5 8.5v-3A1.5 1.5 0 0 0 15 4H5.5A1.5 1.5 0 0 0 4 5.5V15a1.5 1.5 0 0 0 1.5 1.5H7',
+  share: 'M12 15V3.5M8 7.5l4-4 4 4M7 11H5.5A1.5 1.5 0 0 0 4 12.5v7A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H17',
+  rename: 'M4 20l1-4.2L15.8 5a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.5h.01',
+  play: 'M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z',
+  pause: 'M7 5h3.2v14H7zM13.8 5H17v14h-3.2z',
+  stop: 'M6 6h12v12H6z',
+  skip: 'M5.5 5.5v13l9-6.5zM18 5.5v13',
+  drag: 'M5 9h14M5 15h14',
+  sidebar: 'M4.5 4.5h15a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V6a1.5 1.5 0 0 1 1.5-1.5zM9.5 4.5v15',
+  single: 'M7 3.5h10a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z',
+  double: 'M3 5h8v14H3zM13 5h8v14h-8z',
+  split: 'M7 3.5h10a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM3.5 12h17',
+  metronome: 'M9.3 3.5h5.4L19 20.5H5zM12 15.5l5-8.5M7.5 16.5h9',
+  tuner: 'M4 17a8 8 0 0 1 16 0M12 17l4-5.5M12 17h.01M6.4 11.5l1 .8M12 9v1.2M17.6 11.5l-1 .8',
+  cloud: 'M7 18.5a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9a4.8 4.8 0 0 1-.5 9.5z',
+  cloudOff: 'M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 1.6-3M11 5.1A6 6 0 0 1 18 9a4.8 4.8 0 0 1 2.4 8M4 4l16 16',
+  sync: 'M19.5 9A8 8 0 0 0 5 7.5M4.5 15A8 8 0 0 0 19 16.5M19.5 4v5h-5M4.5 20v-5h5',
+  warning: 'M12 4 21 19.5H3zM12 10v4.5M12 17.5h.01',
+  page: 'M7 3.5h10a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM9 8h6M9 11.5h6M9 15h4',
+  back: 'M15 5l-7 7 7 7',
+  timer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4M9.5 2.8h5M19 6.5l1.5-1.5',
+  coffee: 'M4.5 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM16.5 10.5h1.2a2.3 2.3 0 0 1 0 4.6h-1.5M8 3.5v2.5M11.5 3.5v2.5',
+  history: 'M12 21a9 9 0 1 0-8.4-5.8M3 20.5v-5h5M12 7.5V12l3 2',
+  palette: 'M12 21a9 9 0 1 1 9-9c0 2.5-2 3.5-4 3.5h-1.6a1.7 1.7 0 0 0-1.2 2.9A1.6 1.6 0 0 1 12 21zM7.5 12h.01M9.5 8h.01M14.5 8h.01',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 12h17M12 3a13 13 0 0 1 0 18 13 13 0 0 1 0-18z',
+  keyboard: 'M3.5 6.5h17a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7.5 14h9',
+  disk: 'M4 6.5C4 5 7.6 4 12 4s8 1 8 2.5v11C20 19 16.4 20 12 20s-8-1-8-2.5zM4 6.5C4 8 7.6 9 12 9s8-1 8-2.5M4 12c0 1.5 3.6 2.5 8 2.5s8-1 8-2.5',
+  person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0',
+  restore: 'M12 3.5v11M7.5 8 12 3.5 16.5 8M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3',
+  dock: 'M3.5 5.5h17v13h-17zM3.5 14.5h17',
+  hand: 'M8 13V5.8a1.5 1.5 0 0 1 3 0V11M11 10V4.5a1.5 1.5 0 0 1 3 0V11M14 10.5V6a1.5 1.5 0 0 1 3 0v7.5a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7l-2-3.2a1.5 1.5 0 0 1 2.5-1.6L8 15',
+};
 
-type P = SVGProps<SVGSVGElement> & { size?: number };
-const base = (size = 22): SVGProps<SVGSVGElement> => ({
-  width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-  strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
-});
-const mk = (d: React.ReactNode) => ({ size, ...p }: P) => <svg {...base(size)} {...p}>{d}</svg>;
+export type IconName = keyof typeof P;
 
-export const IconFolder = mk(<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.6l2 2h7.4A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z" />);
-export const IconWave = mk(<path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0" />);
-export const IconFilm = mk(<><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M8 5v14M16 5v14M3 9.5h5M3 14.5h5M16 9.5h5M16 14.5h5" /></>);
-export const IconGear = mk(<><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>);
-export const IconPlus = mk(<path d="M12 5v14M5 12h14" />);
-export const IconPlay = ({ size = 22, ...p }: P) => <svg {...base(size)} {...p}><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z" fill="currentColor" stroke="none" /></svg>;
-export const IconPause = ({ size = 22, ...p }: P) => <svg {...base(size)} {...p}><rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none" /><rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none" /></svg>;
-export const IconStop = ({ size = 22, ...p }: P) => <svg {...base(size)} {...p}><rect x="5.5" y="5.5" width="13" height="13" rx="2.5" fill="currentColor" stroke="none" /></svg>;
-export const IconBack = mk(<path d="M19 5v14M15 12 5 5v14z" />);
-export const IconUndo = mk(<><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></>);
-export const IconRedo = mk(<><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></>);
-export const IconImport = mk(<><path d="M12 3v12M7 10l5 5 5-5" /><path d="M5 17v1.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V17" /></>);
-export const IconExport = mk(<><path d="M12 15V3M7 8l5-5 5 5" /><path d="M5 13v5.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V13" /></>);
-export const IconScissors = mk(<><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" /></>);
-export const IconCopy = mk(<><rect x="8" y="8" width="13" height="13" rx="2.5" /><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8" /></>);
-export const IconPaste = mk(<><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h4" /></>);
-export const IconTrash = mk(<><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7" /></>);
-export const IconMagnet = mk(<path d="M6 3v8a6 6 0 0 0 12 0V3h-4v8a2 2 0 0 1-4 0V3zM6 7h4M14 7h4" />);
-export const IconSync = mk(<><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9" /><path d="M20 4v5h-5" /><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15" /><path d="M4 20v-5h5" /></>);
-export const IconZoomIn = mk(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5M8 11h6M11 8v6" /></>);
-export const IconZoomOut = mk(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5M8 11h6" /></>);
-export const IconFit = mk(<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />);
-export const IconSidebar = mk(<><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></>);
-export const IconInspector = mk(<><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M15 4v16" /></>);
-export const IconMore = ({ size = 22, ...p }: P) => <svg {...base(size)} {...p}><circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none" /></svg>;
-export const IconCheck = mk(<path d="m5 12.5 4.5 4.5L19 7.5" />);
-export const IconX = mk(<path d="M6 6l12 12M18 6 6 18" />);
-export const IconSearch = mk(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>);
-export const IconCloud = mk(<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z" />);
-export const IconWarn = mk(<><path d="M10.3 4.3 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z" /><path d="M12 9.5v4.5M12 17.5h0" /></>);
-export const IconCamera = mk(<><path d="M15.5 10 21 7v10l-5.5-3" /><rect x="3" y="6" width="12.5" height="12" rx="2.5" /></>);
-export const IconUnlink = mk(<><path d="M9.5 14.5 14.5 9.5" /><path d="M10.5 6.5 12 5a4.2 4.2 0 0 1 6 6l-1.5 1.5M13.5 17.5 12 19a4.2 4.2 0 0 1-6-6l1.5-1.5" /><path d="M4 4l16 16" /></>);
-export const IconLink = mk(<><path d="M9.5 14.5 14.5 9.5" /><path d="M10.5 6.5 12 5a4.2 4.2 0 0 1 6 6l-1.5 1.5M13.5 17.5 12 19a4.2 4.2 0 0 1-6-6l1.5-1.5" /></>);
-export const IconGrid = mk(<><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></>);
-export const IconSpeaker = mk(<><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" /></>);
-export const IconNormalize = mk(<path d="M3 12h3l2-6 3 12 3-14 3 16 2-8h2M3 4h18M3 20h18" strokeWidth={1.5} />);
-export const IconMusic = mk(<><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></>);
-export const IconTrackAdd = mk(<><rect x="3" y="5" width="12" height="5" rx="1.5" /><rect x="3" y="14" width="12" height="5" rx="1.5" /><path d="M19 9v6M16 12h6" /></>);
-export const IconStart = mk(<path d="M6 5v14M19 5l-9 7 9 7z" />);
+export function Icon({ name, size = 22, className, strokeWidth = 1.7, fill }: { name: IconName; size?: number; className?: string; strokeWidth?: number; fill?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={name === 'ellipsis' ? 3 : strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d={P[name]} />
+    </svg>
+  );
+}
+
+/**
+ * Classico logo: a white French horn (coiled tube, flared bell, mouthpipe) on solid turquoise.
+ * Pure geometry, no gradients: legible from the Home Screen icon down to 20 px.
+ */
+export function HornMark({ size = 24, color = '#fff' }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" aria-hidden>
+      <g transform="translate(2 1)" stroke={color} strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="38" cy="46" r="21" strokeWidth="6.5" />
+        <path d="M38 35 a11 11 0 1 1 -11 11" strokeWidth="4.5" />
+        <path d="M23 31 L14 22" strokeWidth="5" />
+        <path d="M9.5 25.5 L17.5 17.5" strokeWidth="4.5" />
+        <path fill={color} stroke="none" d="M38 63.8 C 58 64, 74 60, 88 46 Q 94 67 88 88 C 74 75, 58 70.6, 38 70.6 Z" />
+      </g>
+    </svg>
+  );
+}
+
+export function Logo({ size = 36, radius }: { size?: number; radius?: number }) {
+  return (
+    <div className="flex shrink-0 items-center justify-center" style={{ width: size, height: size, borderRadius: radius ?? size * 0.24, background: '#0e9fb3' }}>
+      <HornMark size={size * 0.92} />
+    </div>
+  );
+}

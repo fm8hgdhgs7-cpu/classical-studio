@@ -1,4 +1,4 @@
-# Publishes Classical Studio on GitHub Pages at every push to main.
+# Tests and publishes Classico on GitHub Pages at every push to main.
 name: Deploy
 on:
   push: { branches: [main] }
@@ -13,7 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: npm test
       - run: npm run build
+        env:
+          # Optional: repository variables (Settings → Secrets and variables → Actions → Variables).
+          # The anon key is public by design; never put the service_role key here.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
   deploy:

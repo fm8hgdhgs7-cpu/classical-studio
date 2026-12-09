@@ -1,51 +1,33 @@
-/** mm:ss.mmm (or h:mm:ss.mmm) – precise, used in the audio editor. */
-export function formatTime(t: number, ms = true): string {
-  if (!Number.isFinite(t)) t = 0;
-  const neg = t < -0.0005;
-  t = Math.round(Math.abs(t) * 1000) / 1000; // avoid 2.9999999 → "2.999"
-  const h = Math.floor(t / 3600);
-  const m = Math.floor((t % 3600) / 60);
-  const s = Math.floor(t % 60);
-  const milli = Math.floor((t * 1000) % 1000);
-  const mm = h ? String(m).padStart(2, '0') : String(m);
-  let out = `${h ? h + ':' : ''}${mm}:${String(s).padStart(2, '0')}`;
-  if (ms) out += '.' + String(milli).padStart(3, '0');
-  return (neg ? '-' : '') + out;
-}
-
-/** hh:mm:ss:ff timecode – used in the video editor. */
-export function formatTimecode(t: number, fps: number): string {
-  if (!Number.isFinite(t) || t < 0) t = 0;
-  const totalFrames = Math.round(t * fps);
-  const f = totalFrames % Math.round(fps);
-  const totalSec = Math.floor(totalFrames / Math.round(fps));
-  const s = totalSec % 60;
-  const m = Math.floor(totalSec / 60) % 60;
-  const h = Math.floor(totalSec / 3600);
+/** h:mm:ss or m:ss from milliseconds. */
+export function clock(ms: number, forceHours = false) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(h)}:${p(m)}:${p(s)}:${p(f)}`;
+  return h > 0 || forceHours ? `${h}:${p(m)}:${p(sec)}` : `${m}:${p(sec)}`;
 }
 
-/** Parses "1:23.456", "83.4", "01:02:03" into seconds. Returns null if invalid. */
-export function parseTime(s: string): number | null {
-  const parts = s.trim().replace(',', '.').split(':');
-  if (!parts.length || parts.some((p) => p === '' || isNaN(Number(p)))) return null;
-  return parts.reduce((acc, p) => acc * 60 + Number(p), 0);
+/** "1 h 05 min" / "12 min" / "45 s" */
+export function duration(ms: number) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60), h = Math.floor(m / 60);
+  return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 }
 
-export function formatBytes(n: number): string {
+export function bytes(n: number) {
   if (n < 1024) return `${n} B`;
-  const u = ['KB', 'MB', 'GB', 'TB'];
+  const u = ['KB', 'MB', 'GB'];
   let i = -1;
   do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
   return `${n.toFixed(n < 10 ? 1 : 0)} ${u[i]}`;
 }
 
-export function formatDate(ts: number): string {
-  return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ts);
-}
+/** Case- and accent-insensitive form used by search. */
+export const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-export const dbToGain = (db: number) => Math.pow(10, db / 20);
-export const gainToDb = (g: number) => (g <= 0.000001 ? -Infinity : 20 * Math.log10(g));
-export const formatDb = (db: number) => (db === -Infinity ? '−∞ dB' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`);
-export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+export function dateTime(ts: number, lang: string) {
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(ts);
+}
+export function date(ts: number, lang: string) {
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(ts);
+}
