@@ -266,7 +266,7 @@ export function SettingsView() {
 
   return (
     <div className="scroll-y h-full">
-      <header className="safe-top px-7 pt-6 pb-3"><h1 className="text-[32px] font-bold tracking-tight">{t('nav.settings')}</h1></header>
+      <header className="px-7 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-3"><h1 className="text-[32px] font-bold tracking-tight">{t('nav.settings')}</h1></header>
       <div className="mx-auto max-w-[720px] px-5 pb-24">
         <Group title={t('settings.general')}>
           <Row label={<span className="flex items-center gap-2"><Icon name="globe" size={18} className="text-fg2" />{t('settings.language')}</span>}>

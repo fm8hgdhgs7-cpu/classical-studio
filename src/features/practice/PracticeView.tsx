@@ -149,7 +149,7 @@ function SessionEditor({ session, onBack }: { session: PracticeSession; onBack: 
 
   return (
     <div className="flex h-full flex-col">
-      <header className="safe-top flex shrink-0 items-center gap-2 px-4 pt-4 pb-2">
+      <header className="flex shrink-0 items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-2">
         <IconButton label={t('common.back')} onClick={onBack}><Icon name="back" /></IconButton>
         <div className="min-w-0 flex-1">
           <button type="button" onClick={() => setRename(true)} className="press flex max-w-full items-center gap-2 text-left">
@@ -301,7 +301,7 @@ function Runner({ session, onEdit }: { session: PracticeSession; onEdit: () => v
 
   return (
     <div className="flex h-full flex-col">
-      <header className="safe-top shrink-0 px-6 pt-5 pb-3">
+      <header className="shrink-0 px-6 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-3">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold tracking-wide text-accent uppercase">{t('practice.inProgress')}</div>
@@ -474,7 +474,7 @@ export function PracticeView() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="safe-top flex shrink-0 items-end justify-between gap-3 px-7 pt-6 pb-3">
+      <header className="flex shrink-0 items-end justify-between gap-3 px-7 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-3">
         <h1 className="text-[32px] font-bold tracking-tight">{t('nav.practice')}</h1>
         <Button variant="primary" size="sm" className="h-10 px-4" onClick={() => setCreating(true)}><Icon name="plus" size={18} />{t('practice.newSession')}</Button>
       </header>

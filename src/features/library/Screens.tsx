@@ -33,7 +33,7 @@ function SearchField({ autoFocus, onFocus }: { autoFocus?: boolean; onFocus?: ()
 
 function Title({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <header className="safe-top flex shrink-0 items-end justify-between gap-3 px-7 pt-6 pb-3">
+    <header className="flex shrink-0 items-end justify-between gap-3 px-7 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-3">
       <h1 className="text-[32px] font-bold tracking-tight">{children}</h1>
       {right}
     </header>
@@ -62,7 +62,7 @@ export function HomeView() {
   return (
     <div className="scroll-y h-full pb-24">
       {importer.element}
-      <header className="safe-top flex items-center gap-4 px-7 pt-7 pb-2">
+      <header className="flex items-center gap-4 px-7 pt-[calc(env(safe-area-inset-top)+1.75rem)] pb-2">
         <Logo size={52} />
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-semibold tracking-[.18em] text-accent">CLASSICO</div>
