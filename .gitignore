@@ -5,3 +5,4 @@ dist
 *.zip
 tsconfig.tsbuildinfo
 tests/e2e/out
+public/pdfjs

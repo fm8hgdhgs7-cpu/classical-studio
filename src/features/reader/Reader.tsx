@@ -26,17 +26,24 @@ import { ToolMenu, type MenuTab } from './ToolMenu';
 import { buildFrames, frameKey, frameOfPage, type Frame, type SplitMap } from './frames';
 
 const TURN_MS = 190;
+const MAX_ZOOM = 4;
+/** Render resolution stops growing past this zoom (canvas memory on iPad). */
+const MAX_RENDER_ZOOM = 3;
 
-function FrameView({ pdf, frame, w, h }: { pdf: PDFDocumentProxy; frame: Frame; w: number; h: number }) {
+type Zoom = { s: number; x: number; y: number };
+const NO_ZOOM: Zoom = { s: 1, x: 0, y: 0 };
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+function FrameView({ pdf, frame, w, h, zoom = 1 }: { pdf: PDFDocumentProxy; frame: Frame; w: number; h: number; zoom?: number }) {
   if (frame.length === 2) {
     return (
       <div className="flex h-full w-full">
-        <div className="h-full" style={{ width: w / 2 }}><PageView pdf={pdf} seg={frame[0]} boxW={w / 2 - 1} boxH={h} align="right" /></div>
-        <div className="h-full" style={{ width: w / 2 }}><PageView pdf={pdf} seg={frame[1]} boxW={w / 2 - 1} boxH={h} align="left" /></div>
+        <div className="h-full" style={{ width: w / 2 }}><PageView pdf={pdf} seg={frame[0]} boxW={w / 2 - 1} boxH={h} align="right" zoom={zoom} /></div>
+        <div className="h-full" style={{ width: w / 2 }}><PageView pdf={pdf} seg={frame[1]} boxW={w / 2 - 1} boxH={h} align="left" zoom={zoom} /></div>
       </div>
     );
   }
-  return <PageView pdf={pdf} seg={frame[0]} boxW={w} boxH={h} />;
+  return <PageView pdf={pdf} seg={frame[0]} boxW={w} boxH={h} zoom={zoom} />;
 }
 
 /** Is a key event meant for a text field or slider (and so not a page turn)? */
@@ -162,6 +169,32 @@ export function Reader() {
   }, [frames.length, size.w, finishTurn]);
 
   const goToPage = (p: number) => setIdx(frameOfPage(frames, p));
+
+  // ---- Zoom (pinch, two-finger pan, one-finger pan while zoomed, ⌘/trackpad wheel) ----
+  const [zoom, setZoomState] = useState<Zoom>(NO_ZOOM);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const [zoomLive, setZoomLive] = useState(false); // no transition while a finger drives it
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+  const setZoom = useCallback((z: Zoom) => {
+    const { w, h } = sizeRef.current;
+    const sc = clamp(z.s, 1, MAX_ZOOM);
+    setZoomState({ s: sc, x: clamp(z.x, w - w * sc, 0), y: clamp(z.y, h - h * sc, 0) });
+  }, []);
+  /** Zoom to `next` keeping the stage point (px, py) still. */
+  const zoomAt = useCallback((next: number, px: number, py: number, from = zoomRef.current) => {
+    const sc = clamp(next, 1, MAX_ZOOM);
+    setZoom({ s: sc, x: px - ((px - from.x) / from.s) * sc, y: py - ((py - from.y) / from.s) * sc });
+  }, [setZoom]);
+  const resetZoom = useCallback(() => { setZoomLive(false); setZoomState(NO_ZOOM); }, []);
+  useEffect(resetZoom, [idx, mode, split, size.w, size.h, resetZoom]);
+  // Re-render sharper only once the zoom settles.
+  const [renderZoom, setRenderZoom] = useState(1);
+  useEffect(() => {
+    const id = setTimeout(() => setRenderZoom(Math.min(MAX_RENDER_ZOOM, Math.round(zoom.s * 4) / 4)), 260);
+    return () => clearTimeout(id);
+  }, [zoom.s]);
   const framesLen = useRef(frames.length);
   framesLen.current = frames.length;
 
@@ -194,21 +227,54 @@ export function Reader() {
   }, [turn, close]);
 
   // ---- Touch: tap zones, swipe, two-finger tap = undo ----
-  const gesture = useRef<{ id: number; x: number; y: number; t: number; drag: boolean; ignore: boolean; maxTouches: number } | null>(null);
-  const touches = useRef(new Set<number>());
+  const gesture = useRef<{ id: number; x: number; y: number; t: number; drag: boolean; pan: boolean; z: Zoom; ignore: boolean; maxTouches: number; pinched: boolean } | null>(null);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d0: number; mx: number; my: number; z: Zoom } | null>(null);
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = stage.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const pinchState = () => {
+    const [a, b] = [...touches.current.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  };
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'touch') {
       if (penState.active) return; // palm resting while writing
-      touches.current.add(e.pointerId);
+      touches.current.set(e.pointerId, local(e));
+      if (touches.current.size === 2 && !menuRef.current) {
+        // Two fingers: pinch-zoom / pan. Cancel any swipe in progress.
+        const p = pinchState();
+        pinch.current = { d0: Math.max(1, p.d), mx: p.mx, my: p.my, z: zoomRef.current };
+        setZoomLive(true);
+        if (gesture.current?.drag) { setOffset(0); gesture.current.drag = false; }
+      }
     }
     if (e.button > 0) return;
     if (gesture.current) { gesture.current.maxTouches = Math.max(gesture.current.maxTouches, touches.current.size); return; }
-    gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), drag: false, ignore: !!menuRef.current, maxTouches: touches.current.size };
+    gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), drag: false, pan: false, z: zoomRef.current, ignore: !!menuRef.current, maxTouches: touches.current.size, pinched: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, local(e));
+    const pc = pinch.current;
+    if (pc && touches.current.size >= 2) {
+      const p = pinchState();
+      const sc = pc.z.s * (p.d / pc.d0);
+      // Keep the content under the fingers' midpoint, and follow the midpoint as it moves.
+      const cx = (pc.mx - pc.z.x) / pc.z.s, cy = (pc.my - pc.z.y) / pc.z.s;
+      setZoom({ s: sc, x: p.mx - cx * clamp(sc, 1, MAX_ZOOM), y: p.my - cy * clamp(sc, 1, MAX_ZOOM) });
+      if (gesture.current && (Math.abs(p.d - pc.d0) > 10 || Math.hypot(p.mx - pc.mx, p.my - pc.my) > 10)) gesture.current.pinched = true;
+      return;
+    }
     const g = gesture.current;
     if (!g || g.id !== e.pointerId || g.ignore || g.maxTouches > 1) return;
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (zoomRef.current.s > 1.01) {
+      // Zoomed in: one finger (or the mouse) moves around the page instead of turning it.
+      if (!g.pan && Math.hypot(dx, dy) > 6) { g.pan = true; setZoomLive(true); }
+      if (g.pan) setZoom({ s: g.z.s, x: g.z.x + dx, y: g.z.y + dy });
+      return;
+    }
     if (!g.drag && settings.swipeToTurn && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
       if (turnDir.current) finishTurn();
       g.drag = true;
@@ -218,13 +284,22 @@ export function Reader() {
       setOffset(blocked ? dx * 0.25 : dx);
     }
   };
+  const endPinch = () => {
+    if (pinch.current && touches.current.size < 2) {
+      pinch.current = null;
+      setZoomLive(false);
+      if (zoomRef.current.s < 1.06) resetZoom();
+    }
+  };
   const onPointerUp = (e: React.PointerEvent) => {
     touches.current.delete(e.pointerId);
+    endPinch();
     const g = gesture.current;
     if (!g) return;
     if (g.id !== e.pointerId) return;
     gesture.current = null;
-    if (g.ignore) return;
+    if (g.ignore || g.pinched) return;
+    if (g.pan) { setZoomLive(false); return; }
     const dt = performance.now() - g.t;
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
     if (g.drag) {
@@ -249,14 +324,37 @@ export function Reader() {
     }
     const rect = stage.current!.getBoundingClientRect();
     const fx = (e.clientX - rect.left) / rect.width;
+    if (zoomRef.current.s > 1.01) { setChrome((c) => !c); return; } // no accidental turns while zoomed
     if (settings.tapToTurn && fx < 0.3) turn(-1);
     else if (settings.tapToTurn && fx > 0.7) turn(1);
     else setChrome((c) => !c);
   };
   const onPointerCancel = (e: React.PointerEvent) => {
     touches.current.delete(e.pointerId);
+    endPinch();
     if (gesture.current?.id === e.pointerId) { gesture.current = null; setOffset(0); }
   };
+
+  // Trackpad pinch / ⌘-scroll zooms at the pointer; plain scrolling pans a zoomed page.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const r = el.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        setZoomLive(true);
+        zoomAt(zoomRef.current.s * Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+      } else if (zoomRef.current.s > 1.01) {
+        e.preventDefault();
+        setZoomLive(true);
+        const z = zoomRef.current;
+        setZoom({ ...z, x: z.x - e.deltaX, y: z.y - e.deltaY });
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [pdf, zoomAt, setZoom]);
 
   // ---- Actions ----
   const doExport = async () => {
@@ -347,14 +445,26 @@ export function Reader() {
             onTransitionEnd={(e) => { if (e.target === e.currentTarget) finishTurn(); }}
           >
             {visible.map(({ k, f }) => (
-              <div key={frameKey(f)} className="absolute top-0 h-full py-2" style={{ left: k * W, width: W }} aria-hidden={k !== 0}>
-                <FrameView pdf={pdf} frame={f} w={W} h={H - 16} />
+              <div key={frameKey(f)} className="absolute top-0 h-full py-2" style={{
+                left: k * W, width: W,
+                ...(k === 0 && zoom.s !== 1 ? { transform: `translate3d(${zoom.x}px,${zoom.y}px,0) scale(${zoom.s})`, transformOrigin: '0 0' } : {}),
+                transition: k === 0 && !zoomLive ? 'transform 180ms ease-out' : undefined,
+              }} aria-hidden={k !== 0} data-frame-current={k === 0 || undefined}>
+                <FrameView pdf={pdf} frame={f} w={W} h={H - 16} zoom={k === 0 ? renderZoom : 1} />
               </div>
             ))}
           </div>
         )}
         {!pdf && <div className="absolute inset-0 flex items-center justify-center text-fg2">{t('common.loading')}</div>}
       </div>
+
+      {/* Zoom level; tap to see the whole page again */}
+      {zoom.s > 1.01 && (
+        <button type="button" onClick={resetZoom} aria-label={t('reader.zoomReset')}
+          className={cx('glass-strong press absolute left-1/2 z-30 flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold tabular', chrome ? 'bottom-[calc(env(safe-area-inset-bottom)+16px)]' : 'bottom-[calc(env(safe-area-inset-bottom)+40px)]')}>
+          <Icon name="search" size={15} />{Math.round(zoom.s * 100)}%<Icon name="close" size={14} className="text-fg2" />
+        </button>
+      )}
 
       {/* Bottom page indicator when the chrome is hidden */}
       {!chrome && (

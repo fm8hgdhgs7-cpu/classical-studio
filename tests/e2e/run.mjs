@@ -29,7 +29,7 @@ const results = [];
 let failed = 0;
 async function step(name, fn) {
   try { await fn(); results.push(`  ✓ ${name}`); console.log(`  ✓ ${name}`); }
-  catch (e) { failed++; const m = `  ✗ ${name}\n      ${String(e?.message ?? e).split('\n')[0]}`; results.push(m); console.log(m); }
+  catch (e) { failed++; const m = `  ✗ ${name}\n      ${String(e?.message ?? e).split('\n').filter(Boolean).slice(0, 3).join('\n      ')}`; results.push(m); console.log(m); await page.screenshot({ path: `${OUT}fail-${failed}.png` }).catch(() => {}); }
 }
 const assert = (c, msg) => { if (!c) throw new Error(msg); };
 
@@ -582,6 +582,137 @@ await step('portrait orientation layout', async () => {
   await shot('22-portrait-reader');
   await page.getByRole('button', { name: 'Back' }).first().click();
   await page.setViewportSize({ width: 1366, height: 1024 });
+});
+
+console.log('Zoom, selection, scanned PDFs');
+const cdp = await ctx.newCDPSession(page);
+const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i + 1 })) });
+/** Synthetic two-finger gesture on the reader stage (pointer events, like iPadOS sends). */
+async function pinch(from, to, steps = 10) {
+  await page.evaluate(async ([a, b, n]) => {
+    const el = document.querySelector('.reader-stage');
+    const fire = (type, id, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, buttons: type === 'pointerup' ? 0 : 1 }));
+    fire('pointerdown', 11, ...a[0]); fire('pointerdown', 12, ...a[1]);
+    for (let i = 1; i <= n; i++) {
+      const lerp = (k) => [a[k][0] + ((b[k][0] - a[k][0]) * i) / n, a[k][1] + ((b[k][1] - a[k][1]) * i) / n];
+      fire('pointermove', 11, ...lerp(0)); fire('pointermove', 12, ...lerp(1));
+      await new Promise((r) => setTimeout(r, 16));
+    }
+    fire('pointerup', 11, ...b[0]); fire('pointerup', 12, ...b[1]);
+  }, [from, to, steps]);
+  await page.waitForTimeout(500);
+}
+const zoomOf = () => page.evaluate(() => {
+  const t = getComputedStyle(document.querySelector('[data-frame-current]')).transform;
+  return t === 'none' ? { s: 1, x: 0, y: 0 } : (([a, , , , e, f]) => ({ s: a, x: e, y: f }))(t.slice(7, -1).split(',').map(Number));
+});
+
+await step('pinch to zoom the page, pan, write while zoomed, back to full page', async () => {
+  await page.getByRole('button', { name: 'Recent', exact: true }).click();
+  await page.getByText('Mozart - Horn Concerto No 4').first().click();
+  await page.locator('[data-reader] canvas').first().waitFor();
+  await page.keyboard.press('Home');
+  await page.waitForTimeout(600);
+  const before = await label();
+  await pinch([[600, 500], [700, 500]], [[500, 500], [800, 500]]); // fingers spread 100 → 300 px
+  let z = await zoomOf();
+  assert(Math.abs(z.s - 3) < 0.05, `zoom ${z.s}`);
+  assert(await page.getByRole('button', { name: 'Back to full page' }).innerText().then((x) => x.includes('300%')), 'zoom pill');
+  // The content under the fingers' midpoint (650, 500 on the stage) stays put.
+  const stageTop = await page.locator('.reader-stage').evaluate((e) => e.getBoundingClientRect().top);
+  assert(Math.abs(z.x - (650 - 650 * 3)) < 2 && Math.abs(z.y - ((500 - stageTop) - (500 - stageTop) * 3)) < 2, `anchor ${z.x},${z.y}`);
+  // One finger now pans instead of turning the page.
+  await page.evaluate(async () => {
+    const el = document.querySelector('.reader-stage');
+    const fire = (type, x) => el.dispatchEvent(new PointerEvent(type, { pointerId: 21, pointerType: 'touch', clientX: x, clientY: 600, bubbles: true, buttons: type === 'pointerup' ? 0 : 1 }));
+    fire('pointerdown', 900); for (let i = 1; i <= 6; i++) { fire('pointermove', 900 - i * 40); await new Promise((r) => setTimeout(r, 16)); } fire('pointerup', 660);
+  });
+  await page.waitForTimeout(400);
+  const z2 = await zoomOf();
+  assert(Math.abs(z2.x - (z.x - 240)) < 2, `pan ${z.x} → ${z2.x}`);
+  assert(await label() === before, 'page turned while zoomed');
+  await page.waitForTimeout(500); // sharper re-render at the new zoom
+  await shot('23-zoomed');
+  // Write while zoomed: a 120 px screen stroke is 120 / (total scale) page units long.
+  await page.getByRole('button', { name: 'Annotate' }).click();
+  const n0 = await strokeCount();
+  await drawPen(Array.from({ length: 13 }, (_, i) => [600 + i * 10, 450]));
+  assert(await strokeCount() === n0 + 1, 'stroke while zoomed');
+  const zoomedW = await page.locator('[data-frame-current] [data-ink-page]').first().evaluate((e) => e.getBoundingClientRect().width);
+  const s = (await getAll('ink')).flatMap((p) => p.strokes).at(-1);
+  const len = s.pts[s.pts.length - 3] - s.pts[0];
+  const expected = 120 * 595.28 / zoomedW;
+  assert(Math.abs(len - expected) / expected < 0.05, `stroke length ${len.toFixed(1)} vs ${expected.toFixed(1)}`);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Back to full page' }).click();
+  await page.waitForTimeout(400);
+  assert((await zoomOf()).s === 1, 'reset');
+  // Pinching in below 100% snaps back to the whole page.
+  await pinch([[500, 500], [800, 500]], [[600, 500], [700, 500]]);
+  assert((await zoomOf()).s === 1, 'zoom below 1');
+  await page.getByRole('button', { name: 'Back' }).first().click();
+});
+
+await step('long-press a file: selection mode with circles, tick on the selected one', async () => {
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.waitForTimeout(300);
+  const tiles = page.locator('[data-item-kind]');
+  const total = await tiles.count();
+  const box = await page.locator('[data-item-kind=doc]').first().boundingBox();
+  await touch('touchStart', [[box.x + box.width / 2, box.y + 80]]);
+  await page.waitForTimeout(650);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(300);
+  assert(await page.getByRole('button', { name: 'Select all' }).isVisible(), 'selection mode did not start');
+  assert(await page.locator('[data-check]').count() === total, `circles ${await page.locator('[data-check]').count()} / ${total}`);
+  assert(await page.locator('[data-check=on]').count() === 1, `selected after long press: ${await page.locator('[data-check=on]').count()}`);
+  // The circle sits at the bottom centre of the tile.
+  const c = await page.locator('[data-item-kind=doc] [data-check]').first().boundingBox();
+  assert(Math.abs(c.x + c.width / 2 - (box.x + box.width / 2)) < 3, 'circle not centred');
+  const f = await page.locator('[data-item-kind=folder]').first().boundingBox();
+  await page.touchscreen.tap(f.x + f.width / 2, f.y + 50);
+  await page.waitForTimeout(200);
+  assert(await page.locator('[data-check=on]').count() === 2, 'tap did not add to the selection');
+  await shot('24-selection');
+  await page.touchscreen.tap(f.x + f.width / 2, f.y + 50);
+  await page.getByRole('button', { name: 'Done' }).click();
+  assert(await page.locator('[data-check]').count() === 0, 'circles left after Done');
+});
+
+await step('long-press and keep moving: drags the file into a folder', async () => {
+  const doc = page.locator('[data-item-kind=doc]').first();
+  const name = (await doc.innerText()).split('\n')[0];
+  const a = await doc.boundingBox();
+  const b = await page.locator('[data-item-kind=folder]', { hasText: 'Repertoire' }).boundingBox();
+  const p0 = [a.x + a.width / 2, a.y + 80];
+  await touch('touchStart', [p0]);
+  await page.waitForTimeout(650);
+  for (let i = 1; i <= 10; i++) { await touch('touchMove', [[p0[0] + ((b.x + b.width / 2 - p0[0]) * i) / 10, p0[1] + ((b.y + 50 - p0[1]) * i) / 10]]); await page.waitForTimeout(16); }
+  await touch('touchEnd', []);
+  await page.waitForTimeout(400);
+  const rep = (await getAll('folders')).find((x) => x.name === 'Repertoire');
+  const d = (await getAll('docs')).find((x) => x.name === name);
+  assert(d && d.folderId === rep.id, `${name} not moved`);
+  await page.getByRole('button', { name: 'Done' }).click().catch(() => {});
+});
+
+await step('scanned PDF (JPEG 2000 images) renders instead of a blank page', async () => {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import PDF' }).first().click();
+  await (await chooser).setFiles(`${FX}/Brahms - Horn Trio (scan).pdf`);
+  await page.getByText(/Imported/).first().waitFor({ timeout: 15000 });
+  await page.locator('[data-item-kind=doc]', { hasText: 'Horn Trio' }).getByRole('button').first().click();
+  await page.locator('[data-frame-current] canvas').first().waitFor();
+  await page.waitForTimeout(1500);
+  const dark = await page.evaluate(() => {
+    const c = document.querySelector('[data-frame-current] canvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) n++;
+    return n;
+  });
+  await shot('25-scan');
+  assert(dark > 5000, `scanned page is blank (${dark} dark pixels)`);
+  await page.getByRole('button', { name: 'Back' }).first().click();
 });
 
 await step('no uncaught errors in the console', async () => { assert(!errors.length, errors.slice(0, 3).join(' | ')); });

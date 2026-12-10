@@ -172,6 +172,9 @@ export const en = {
 
   // Reader
   'reader.openFailed': 'This document could not be opened',
+  'reader.pageFailed': 'This page could not be displayed',
+  'reader.zoomReset': 'Back to full page',
+  'common.retry': 'Try again',
   'reader.showAllPages': 'Show all pages',
   'view.mode': 'Display',
   'view.single': 'Single',

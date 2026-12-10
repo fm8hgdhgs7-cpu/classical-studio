@@ -1,6 +1,9 @@
 /**
  * Touch-friendly drag and drop for the library (HTML5 drag-and-drop doesn't work with touch
- * on iPad Safari). Long-press (touch) or drag (mouse / trackpad) an item, then drop it:
+ * on iPad Safari).
+ *  - Long-press an item (touch, or hold the mouse still): selection mode starts with that item
+ *    selected (`onLongPress`). Keep the finger down and move it to drag the item(s).
+ *  - With a mouse / trackpad, just drag. Drop:
  *  - on a folder → move into it
  *  - between items of the same kind → manual reordering
  */
@@ -14,11 +17,11 @@ export interface DragState { payload: DragPayload; x: number; y: number; target:
 
 const LONG_PRESS = 380;
 
-export function useLibraryDrag(onDrop: (p: DragPayload, t: Exclude<DropTarget, null>) => void, canReorder: boolean) {
+export function useLibraryDrag(onDrop: (p: DragPayload, t: Exclude<DropTarget, null>) => void, canReorder: boolean, onLongPress?: (kind: DragKind, id: string) => void) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
   dragRef.current = drag;
-  const start = useRef<{ x: number; y: number; id: number; timer: number; payload: () => DragPayload; mouse: boolean } | null>(null);
+  const start = useRef<{ x: number; y: number; id: number; timer: number; payload: () => DragPayload; mouse: boolean; armed: boolean } | null>(null);
   const suppressClick = useRef(false);
 
   const findTarget = (x: number, y: number, p: DragPayload): DropTarget => {
@@ -56,7 +59,7 @@ export function useLibraryDrag(onDrop: (p: DragPayload, t: Exclude<DropTarget, n
         return;
       }
       const dist = Math.hypot(e.clientX - s.x, e.clientY - s.y);
-      if (s.mouse && dist > 6) begin(e.clientX, e.clientY);
+      if ((s.mouse || s.armed) && dist > 8) { clearTimeout(s.timer); begin(e.clientX, e.clientY); }
       else if (!s.mouse && dist > 10) { clearTimeout(s.timer); start.current = null; } // it's a scroll
     };
     const up = (e: PointerEvent) => {
@@ -65,15 +68,16 @@ export function useLibraryDrag(onDrop: (p: DragPayload, t: Exclude<DropTarget, n
       clearTimeout(s.timer);
       start.current = null;
       const d = dragRef.current;
-      if (d) {
+      if (d || s.armed) {
+        // The click that follows a long press or a drop must not toggle / open the item.
         suppressClick.current = true;
-        setTimeout(() => { suppressClick.current = false; }, 50);
+        setTimeout(() => { suppressClick.current = false; }, 400);
         setDrag(null);
-        if (d.target) onDrop(d.payload, d.target);
+        if (d?.target) onDrop(d.payload, d.target);
       }
     };
     // While dragging with a finger, the list must not scroll.
-    const touchMove = (e: TouchEvent) => { if (dragRef.current) e.preventDefault(); };
+    const touchMove = (e: TouchEvent) => { if (dragRef.current || start.current?.armed) e.preventDefault(); };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
@@ -93,13 +97,19 @@ export function useLibraryDrag(onDrop: (p: DragPayload, t: Exclude<DropTarget, n
     setDrag({ payload, x, y, target: null });
   }
 
-  /** Spread on an item: `{...bind(() => payload)}` */
-  const bind = (payload: () => DragPayload) => ({
+  /** Spread on an item: `{...bind(() => payload, kind, id)}` */
+  const bind = (payload: () => DragPayload, kind?: DragKind, itemId?: string) => ({
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button > 0) return;
+      suppressClick.current = false; // a new touch is a new interaction: only the drop's own click is eaten
       const mouse = e.pointerType === 'mouse';
-      const s = { x: e.clientX, y: e.clientY, id: e.pointerId, timer: 0, payload, mouse };
-      if (!mouse) s.timer = window.setTimeout(() => begin(s.x, s.y), LONG_PRESS);
+      const s = { x: e.clientX, y: e.clientY, id: e.pointerId, timer: 0, payload, mouse, armed: false };
+      s.timer = window.setTimeout(() => {
+        if (start.current !== s || dragRef.current) return;
+        s.armed = true; // from now on, moving drags
+        if (onLongPress && kind && itemId) onLongPress(kind, itemId);
+        else if (!mouse) begin(s.x, s.y);
+      }, mouse ? 550 : LONG_PRESS);
       start.current = s;
     },
     onClickCapture: (e: React.MouseEvent) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); } },

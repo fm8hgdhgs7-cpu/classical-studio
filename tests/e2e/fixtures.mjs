@@ -1,6 +1,20 @@
 // Generates score-like PDFs (staves, notes, title) and a WAV tone for the tuner test.
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { PDFDocument, PDFName, StandardFonts, rgb, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } from 'pdf-lib';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+
+/**
+ * A "scanned" score: one page whose staves are a JPEG 2000 image (JPXDecode), the way many
+ * scanners and IMSLP scans store pages. PDF.js needs its wasm decoder for these.
+ */
+export async function makeScan(path) {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595.28, 841.89]);
+  const jp2 = readFileSync(new URL('./assets/scan.jp2', import.meta.url)); // 400 × 300 grey staves
+  const img = doc.context.stream(jp2, { Type: 'XObject', Subtype: 'Image', Width: 400, Height: 300, BitsPerComponent: 8, ColorSpace: 'DeviceGray', Filter: 'JPXDecode' });
+  page.node.setXObject(PDFName.of('Scan'), doc.context.register(img));
+  page.pushOperators(pushGraphicsState(), concatTransformationMatrix(500, 0, 0, 375, 47, 400), drawObject('Scan'), popGraphicsState());
+  writeFileSync(path, await doc.save());
+}
 
 export async function makeScore(path, { title, composer, pages = 6 }) {
   const doc = await PDFDocument.create();
@@ -53,4 +67,5 @@ export async function makeFixtures(dir) {
   await makeScore(`${dir}/Kopprasch - 60 Etudes.pdf`, { title: '60 Etudes op. 6', composer: 'Kopprasch', pages: 3 });
   await makeScore(`${dir}/Strauss Ein Heldenleben excerpt.pdf`, { title: 'Ein Heldenleben', composer: 'R. Strauss', pages: 2 });
   makeTone(`${dir}/a442.wav`, 442);
+  await makeScan(`${dir}/Brahms - Horn Trio (scan).pdf`);
 }

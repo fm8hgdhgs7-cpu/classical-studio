@@ -59,6 +59,8 @@ export function LibraryView() {
   const items = useMemo(() => sortDocs(docs.filter((d) => d.folderId === folderId), settings.sort), [docs, folderId, settings.sort]);
   const countIn = (id: string) => folders.filter((f) => f.parentId === id).length + docs.filter((d) => d.folderId === id).length;
 
+  const selRef = useRef(sel);
+  selRef.current = sel;
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const endSelect = () => { setSelecting(false); setSel(new Set()); };
   const selDocs = items.filter((d) => sel.has(d.id)).map((d) => d.id);
@@ -78,9 +80,16 @@ export function LibraryView() {
     list.splice(at, 0, ...p.ids);
     if (p.kind === 'doc') await lib.reorderDocs(list); else await lib.reorderFolders(list);
   };
-  const { drag, bind } = useLibraryDrag((p, tg) => void onDrop(p, tg), settings.sort === 'manual');
+  // Long-pressing an item starts selection mode with that item selected (keep holding to drag).
+  const onLongPress = (_kind: 'doc' | 'folder', id: string) => {
+    setSelecting(true);
+    setSel((s) => new Set(s).add(id));
+  };
+  const { drag, bind } = useLibraryDrag((p, tg) => void onDrop(p, tg), settings.sort === 'manual', onLongPress);
   const payloadFor = (kind: 'doc' | 'folder', id: string, name: string) => (): DragPayload => {
-    const ids = sel.has(id) ? (kind === 'doc' ? selDocs : selFolders) : [id];
+    // Read the selection at drag time: a long press may have just selected this item.
+    const cur = selRef.current;
+    const ids = cur.has(id) ? (kind === 'doc' ? items : subFolders).filter((x) => cur.has(x.id)).map((x) => x.id) : [id];
     return { kind, ids, label: ids.length > 1 ? plural(t, 'n.items', ids.length) : name };
   };
   const hint = (kind: 'doc' | 'folder', id: string): 'into' | 'before' | 'after' | null => {
@@ -124,7 +133,7 @@ export function LibraryView() {
               <IconButton label={grid ? t('lib.listView') : t('lib.gridView')} onClick={() => settings.set({ libraryView: grid ? 'list' : 'grid' })}><Icon name={grid ? 'list' : 'grid'} /></IconButton>
               <Menu items={SORTS.map((s) => ({ label: t(`sort.${s}`), icon: settings.sort === s ? <Icon name="check" size={18} className="text-accent" /> : undefined, onSelect: () => settings.set({ sort: s }) }))}
                 trigger={(toggleMenu) => <IconButton label={t('lib.sort')} onClick={toggleMenu}><Icon name="sort" /></IconButton>} />
-              <IconButton label={t('lib.select')} onClick={() => setSelecting(true)} disabled={empty}><Icon name="select" /></IconButton>
+              <Button variant="plain" size="sm" onClick={() => setSelecting(true)} disabled={empty} className="h-10 px-3">{t('lib.select')}</Button>
               <IconButton label={t('folder.new')} onClick={() => setNewFolder(true)}><Icon name="folderPlus" /></IconButton>
               <Button variant="primary" size="sm" onClick={importer.open} disabled={importer.busy} className="ml-1 h-10 px-4">
                 <Icon name="import" size={18} />{importer.busy ? t('import.importing') : t('import.button')}
@@ -148,12 +157,12 @@ export function LibraryView() {
             {subFolders.map((f) => (
               <FolderTile key={f.id} folder={f} count={countIn(f.id)} selecting={selecting} selected={sel.has(f.id)}
                 onOpen={() => ui.openFolder(f.id)} onToggle={() => toggle(f.id)} menu={actions.folderMenu(f)}
-                drag={bind(payloadFor('folder', f.id, f.name))} dropHint={hint('folder', f.id)} dragging={!!drag?.payload.ids.includes(f.id)} />
+                drag={bind(payloadFor('folder', f.id, f.name), 'folder', f.id)} dropHint={hint('folder', f.id)} dragging={!!drag?.payload.ids.includes(f.id)} />
             ))}
             {items.map((d) => (
               <DocTile key={d.id} doc={d} selecting={selecting} selected={sel.has(d.id)}
                 onOpen={() => ui.openReader({ docId: d.id })} onToggle={() => toggle(d.id)} menu={actions.docMenu(d)}
-                drag={bind(payloadFor('doc', d.id, d.name))} dropHint={hint('doc', d.id)} dragging={!!drag?.payload.ids.includes(d.id)} />
+                drag={bind(payloadFor('doc', d.id, d.name), 'doc', d.id)} dropHint={hint('doc', d.id)} dragging={!!drag?.payload.ids.includes(d.id)} />
             ))}
           </div>
         ) : (
@@ -161,12 +170,12 @@ export function LibraryView() {
             {subFolders.map((f) => (
               <FolderRow key={f.id} folder={f} count={countIn(f.id)} selecting={selecting} selected={sel.has(f.id)}
                 onOpen={() => ui.openFolder(f.id)} onToggle={() => toggle(f.id)} menu={actions.folderMenu(f)}
-                drag={bind(payloadFor('folder', f.id, f.name))} dropHint={hint('folder', f.id)} dragging={!!drag?.payload.ids.includes(f.id)} />
+                drag={bind(payloadFor('folder', f.id, f.name), 'folder', f.id)} dropHint={hint('folder', f.id)} dragging={!!drag?.payload.ids.includes(f.id)} />
             ))}
             {items.map((d) => (
               <DocRow key={d.id} doc={d} selecting={selecting} selected={sel.has(d.id)}
                 onOpen={() => ui.openReader({ docId: d.id })} onToggle={() => toggle(d.id)} menu={actions.docMenu(d)}
-                drag={bind(payloadFor('doc', d.id, d.name))} dropHint={hint('doc', d.id)} dragging={!!drag?.payload.ids.includes(d.id)} />
+                drag={bind(payloadFor('doc', d.id, d.name), 'doc', d.id)} dropHint={hint('doc', d.id)} dragging={!!drag?.payload.ids.includes(d.id)} />
             ))}
           </div>
         )}

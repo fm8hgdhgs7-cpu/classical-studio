@@ -39,14 +39,15 @@ function paint(ctx: CanvasRenderingContext2D, strokes: Stroke[]) {
   ctx.globalCompositeOperation = 'source-over';
 }
 
-export function InkLayer({ page, y0, scale, cssW, cssH }: { page: number; y0: number; scale: number; cssW: number; cssH: number }) {
+export function InkLayer({ page, y0, scale, cssW, cssH, zoom = 1 }: { page: number; y0: number; scale: number; cssW: number; cssH: number; zoom?: number }) {
   const base = useRef<HTMLCanvasElement>(null);
   const live = useRef<HTMLCanvasElement>(null);
   const strokes = useInk((s) => s.pages[page]);
   const tool = useTool((s) => s.tool);
   /** Strokes shown while an erase gesture is in progress (committed at the end). */
   const working = useRef<Stroke[] | null>(null);
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  // Backing-store density: screen density × zoom, within a pixel budget per canvas.
+  const dpr = Math.min(Math.min(window.devicePixelRatio || 1, 3) * zoom, Math.sqrt(8_000_000 / Math.max(1, cssW * cssH)));
 
   const redraw = () => {
     const c = base.current;
@@ -65,7 +66,7 @@ export function InkLayer({ page, y0, scale, cssW, cssH }: { page: number; y0: nu
       c.height = Math.round(cssH * dpr);
     }
     redraw();
-  }, [cssW, cssH, scale, y0]);
+  }, [cssW, cssH, scale, y0, dpr]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(redraw, [strokes]);
   useEffect(() => () => {
@@ -74,9 +75,10 @@ export function InkLayer({ page, y0, scale, cssW, cssH }: { page: number; y0: nu
 
   const g = useRef<{ id: number; stroke?: Stroke; before?: Stroke[]; raf: number; rect: DOMRect } | null>(null);
 
+  // The rect is the on-screen (possibly zoomed) box: map back to page coordinates.
   const toPage = (e: { clientX: number; clientY: number }, rect: DOMRect): [number, number] => [
-    (e.clientX - rect.left) / scale,
-    (e.clientY - rect.top) / scale + y0,
+    ((e.clientX - rect.left) * (cssW / rect.width)) / scale,
+    ((e.clientY - rect.top) * (cssH / rect.height)) / scale + y0,
   ];
 
   const drawLive = () => {
@@ -92,12 +94,13 @@ export function InkLayer({ page, y0, scale, cssW, cssH }: { page: number; y0: nu
     const s = cur.stroke;
     ctx.fillStyle = strokeColor(s.tool, s.color);
     if (s.tool === 'highlighter') ctx.globalAlpha = HIGHLIGHT_ALPHA;
-    ctx.fill(outlinePath(outline(s, false)));
+    // Same outline as the committed stroke: nothing shifts when the Pencil lifts.
+    ctx.fill(outlinePath(outline(s)));
     ctx.globalAlpha = 1;
   };
 
   const eraseAt = (x: number, y: number) => {
-    const r = 9 / scale; // ~9 screen points, whatever the zoom
+    const r = 9 / (scale * zoom); // ~9 screen points, whatever the zoom
     const list = working.current ?? [];
     const mode = useSettings.getState().eraserMode;
     let changed = false;
@@ -152,7 +155,7 @@ export function InkLayer({ page, y0, scale, cssW, cssH }: { page: number; y0: nu
         const p = cur.stroke.pts;
         // Skip sub-pixel duplicates (they only add noise to the outline).
         const dx = x - p[p.length - 3], dy = y - p[p.length - 2];
-        if (dx * dx + dy * dy < (0.25 / scale) ** 2) continue;
+        if (dx * dx + dy * dy < (0.25 / (scale * zoom)) ** 2) continue;
         p.push(x, y, cur.stroke.pressure ? Math.max(0.05, ev.pressure) : 0.5);
       } else eraseAt(x, y);
     }
