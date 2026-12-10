@@ -6,13 +6,17 @@ import type { Doc, Folder } from '@/lib/types';
 import { FolderIcon } from './FolderSheet';
 import { useThumb } from './useThumb';
 
-function Check({ on }: { on: boolean }) {
+/** Selection circle: empty ring, or filled with a tick (V) when selected. */
+function Check({ on, size = 26 }: { on: boolean; size?: number }) {
   return (
-    <span className={cx('flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors', on ? 'border-accent bg-accent text-white' : 'border-white bg-black/15 backdrop-blur')}>
-      {on && <Icon name="check" size={14} strokeWidth={3} />}
+    <span style={{ width: size, height: size }}
+      className={cx('anim-pop flex items-center justify-center rounded-full border-2 shadow-[0_1px_4px_rgba(0,0,0,.25)] transition-colors', on ? 'border-white bg-accent text-white' : 'border-white bg-black/20 backdrop-blur')}>
+      {on && <Icon name="check" size={size * 0.58} strokeWidth={3} />}
     </span>
   );
 }
+/** In selection mode every tile shows the circle at its bottom centre. */
+const tileCheck = 'pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2';
 
 function More({ items }: { items: MenuItem[] }) {
   const t = useT();
@@ -54,7 +58,7 @@ export function DocTile({ doc, ...p }: ItemProps & { doc: Doc }) {
       <button type="button" onClick={p.selecting ? p.onToggle : p.onOpen} className="press relative block aspect-[3/4] w-full" aria-label={doc.name}>
         <DocThumb doc={doc} className="h-full w-full" />
         {doc.favorite && <span className="absolute top-1.5 left-1.5 rounded-full bg-white/90 p-1 text-warning shadow"><Icon name="star" size={13} fill /></span>}
-        {p.selecting && <span className="absolute top-1.5 right-1.5"><Check on={p.selected} /></span>}
+        {p.selecting && <span className={tileCheck} data-check={p.selected ? 'on' : 'off'}><Check on={p.selected} /></span>}
       </button>
       <div className="mt-2 flex items-start gap-1">
         <button type="button" className="min-w-0 flex-1 text-left" onClick={p.selecting ? p.onToggle : p.onOpen}>
@@ -72,7 +76,7 @@ export function DocRow({ doc, ...p }: ItemProps & { doc: Doc }) {
   return (
     <div {...p.drag} data-item-id={doc.id} data-item-kind="doc"
       className={cx('flex items-center gap-3 rounded-[14px] px-2 py-1.5 transition-colors', p.dragging && 'opacity-40', p.selected && 'bg-accent-soft', p.dropHint === 'into' && 'ring-2 ring-accent', p.dropHint === 'before' && 'shadow-[0_-3px_0_0_var(--accent)]', p.dropHint === 'after' && 'shadow-[0_3px_0_0_var(--accent)]')}>
-      {p.selecting && <button type="button" onClick={p.onToggle} aria-label={doc.name}><Check on={p.selected} /></button>}
+      {p.selecting && <button type="button" onClick={p.onToggle} aria-label={doc.name} data-check={p.selected ? 'on' : 'off'}><Check on={p.selected} /></button>}
       <button type="button" onClick={p.selecting ? p.onToggle : p.onOpen} className="press flex min-w-0 flex-1 items-center gap-3 text-left">
         <DocThumb doc={doc} className="h-14 w-11 shrink-0" />
         <div className="min-w-0 flex-1">
@@ -90,9 +94,9 @@ export function FolderTile({ folder, count, ...p }: ItemProps & { folder: Folder
   return (
     <div {...p.drag} data-item-id={folder.id} data-item-kind="folder"
       className={cx('relative flex flex-col items-center rounded-[18px] p-3 transition-[opacity,box-shadow,background-color]', p.dragging && 'opacity-40', p.selected && 'bg-accent-soft', hintCls(p.dropHint))}>
-      <button type="button" onClick={p.selecting ? p.onToggle : p.onOpen} className="press flex w-full flex-col items-center" aria-label={folder.name}>
+      <button type="button" onClick={p.selecting ? p.onToggle : p.onOpen} className="press relative flex w-full flex-col items-center" aria-label={folder.name}>
         <FolderIcon color={folder.color} emoji={folder.emoji} size={92} />
-        {p.selecting && <span className="absolute top-2 right-2"><Check on={p.selected} /></span>}
+        {p.selecting && <span className={cx(tileCheck, 'bottom-1')} data-check={p.selected ? 'on' : 'off'}><Check on={p.selected} /></span>}
       </button>
       <div className="mt-1.5 flex w-full items-start justify-center gap-0.5">
         <button type="button" className="min-w-0 flex-1 text-center" onClick={p.selecting ? p.onToggle : p.onOpen}>
@@ -110,7 +114,7 @@ export function FolderRow({ folder, count, ...p }: ItemProps & { folder: Folder;
   return (
     <div {...p.drag} data-item-id={folder.id} data-item-kind="folder"
       className={cx('flex items-center gap-3 rounded-[14px] px-2 py-1.5 transition-colors', p.dragging && 'opacity-40', p.selected && 'bg-accent-soft', p.dropHint === 'into' && 'bg-accent-soft ring-2 ring-accent', p.dropHint === 'before' && 'shadow-[0_-3px_0_0_var(--accent)]', p.dropHint === 'after' && 'shadow-[0_3px_0_0_var(--accent)]')}>
-      {p.selecting && <button type="button" onClick={p.onToggle} aria-label={folder.name}><Check on={p.selected} /></button>}
+      {p.selecting && <button type="button" onClick={p.onToggle} aria-label={folder.name} data-check={p.selected ? 'on' : 'off'}><Check on={p.selected} /></button>}
       <button type="button" onClick={p.selecting ? p.onToggle : p.onOpen} className="press flex min-w-0 flex-1 items-center gap-3 text-left">
         <div className="flex w-11 justify-center"><FolderIcon color={folder.color} emoji={folder.emoji} size={44} /></div>
         <div className="min-w-0 flex-1">

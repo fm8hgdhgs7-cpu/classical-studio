@@ -10,16 +10,19 @@ Classico is a Progressive Web App built for **Safari on iPad** in landscape, and
   - Folders and subfolders, with 9 colours and any emoji. The four suggested folders (Technical Studies, Repertoire, Auditions, Orchestra) can be renamed or deleted like any other.
   - PDF import from Files or iCloud Drive, several at a time, or by drag & drop.
   - Documents can be renamed (title, composer, keywords), moved, duplicated and deleted, with undo.
-  - Multi-select, Favorites and Recent.
+  - Selection: tap **Select**, or touch and hold any file or folder. Every item then shows a circle at its bottom centre, ticked when selected. Keep holding and move the finger to drag the item(s) into a folder.
+  - Favorites and Recent.
   - Ordering is manual by default (long-press and drag to reorder or to drop into a folder). Sorting by name, composer, date added or last opened is optional.
   - Grid and list views.
 - **Search:** global search by composer, title, file name, folder or keyword. Results show the folder each document lives in.
 - **Reader**
   - Single, two-page and split modes. Split shows half a page at a time with a draggable dividing line, for this page, a page range or all pages. It never changes the PDF, is turned on by hand and is not restored when the PDF is reopened.
   - Page turns by tapping the left or right third of the page, by swiping, or with a Bluetooth pedal. Pedal keys are configurable and default to → / Page Down for next and ← / Page Up for previous. Home / End jump to the first / last page.
+  - Pinch with two fingers to zoom in (up to 400%) and write on the enlarged page. While zoomed, one finger moves around the page; the zoom badge returns to the whole page. On a Mac or trackpad: pinch or ⌘-scroll.
+  - Scanned scores are supported, including JBIG2 and JPEG 2000 images (the decoders are bundled and work offline).
   - The last page read is remembered.
 - **Annotations**
-  - Pen and highlighter in red, yellow, blue and green, with 5 thicknesses and Apple Pencil pressure.
+  - Pen and highlighter in red, yellow, blue and green, with 5 thicknesses and Apple Pencil pressure. Strokes are smoothed along a curve and have round ends.
   - The eraser removes whole strokes or parts of strokes. Undo / redo is available on the toolbar, with ⌘Z, or with a two-finger tap.
   - The Pencil draws while fingers keep turning pages; finger drawing is optional. The toolbar floats and can dock at the top or bottom.
   - Annotations are stored separately from the PDF (the original is never modified) and are saved after every stroke.

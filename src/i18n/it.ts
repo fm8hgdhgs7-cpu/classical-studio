@@ -160,6 +160,9 @@ export const it: Dict = {
   'fav.emptyText': 'Usa il menu ••• di un documento per aggiungerlo ai Preferiti.',
 
   'reader.openFailed': 'Impossibile aprire questo documento',
+  'reader.pageFailed': 'Impossibile mostrare questa pagina',
+  'reader.zoomReset': 'Torna alla pagina intera',
+  'common.retry': 'Riprova',
   'reader.showAllPages': 'Mostra tutte le pagine',
   'view.mode': 'Visualizzazione',
   'view.single': 'Singola',

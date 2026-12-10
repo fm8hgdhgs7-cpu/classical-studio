@@ -28,24 +28,60 @@ export function strokeColor(tool: InkTool, color: InkColor) {
   return tool === 'pen' ? PEN_COLORS[color] : HIGHLIGHT_COLORS[color];
 }
 
+/**
+ * Rounded, steady input for the outline:
+ *  - pressure is low-pass filtered, so the line width breathes instead of flickering;
+ *  - positions are interpolated with a Catmull-Rom spline (≈ every 1.2 units), so a fast
+ *    Pencil curve sampled sparsely is still drawn as a curve, not as straight segments.
+ */
+export function smoothInput(pts: number[], pressure: boolean): number[][] {
+  const n = pts.length / 3;
+  const P: number[] = [];
+  let pr = pressure ? pts[2] : 0.5;
+  for (let i = 0; i < n; i++) {
+    if (pressure) pr = i === 0 ? pts[2] : pr + (pts[i * 3 + 2] - pr) * 0.35;
+    P.push(pr);
+  }
+  if (n < 3) return Array.from({ length: n }, (_, i) => [pts[i * 3], pts[i * 3 + 1], P[i]]);
+  const X = (i: number) => pts[Math.max(0, Math.min(n - 1, i)) * 3];
+  const Y = (i: number) => pts[Math.max(0, Math.min(n - 1, i)) * 3 + 1];
+  const cr = (a: number, b: number, c: number, d: number, t: number) => {
+    const t2 = t * t, t3 = t2 * t;
+    return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+  };
+  const out: number[][] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const d = Math.hypot(X(i + 1) - X(i), Y(i + 1) - Y(i));
+    const steps = Math.min(10, Math.max(1, Math.ceil(d / 1.2)));
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps;
+      out.push([cr(X(i - 1), X(i), X(i + 1), X(i + 2), t), cr(Y(i - 1), Y(i), Y(i + 1), Y(i + 2), t), P[i] + (P[i + 1] - P[i]) * t]);
+    }
+  }
+  out.push([X(n - 1), Y(n - 1), P[n - 1]]);
+  return out;
+}
+
 /** Outline polygon of a stroke, in the stroke's own coordinates. */
 export function outline(s: Pick<Stroke, 'tool' | 'size' | 'pts' | 'pressure'>, last = true): number[][] {
-  const input: number[][] = [];
-  for (let i = 0; i < s.pts.length; i += 3) input.push([s.pts[i], s.pts[i + 1], s.pts[i + 2]]);
+  const input = smoothInput(s.pts, s.pressure);
   if (s.tool === 'highlighter') {
     return getStroke(input, {
-      size: s.size, thinning: 0, smoothing: 0.6, streamline: 0.45, simulatePressure: false, last,
+      size: s.size, thinning: 0, smoothing: 0.65, streamline: 0.3, simulatePressure: false, last,
       start: { cap: true }, end: { cap: true },
     });
   }
   return getStroke(input, {
-    // Pencil pressure varies the width between ~45% and ~135% of the nominal size.
+    // Pencil pressure varies the width between ~55% and ~125% of the nominal size.
     size: s.size * 1.9,
-    thinning: s.pressure ? 0.62 : 0.5,
-    smoothing: 0.55,
-    streamline: 0.32,
+    thinning: s.pressure ? 0.48 : 0.35,
+    smoothing: 0.62,
+    streamline: 0.22,
     simulatePressure: !s.pressure,
     easing: (t) => Math.sin((t * Math.PI) / 2),
+    // Round ends, no taper: notes and slurs keep their full weight to the tip.
+    start: { cap: true, taper: 0 },
+    end: { cap: true, taper: 0 },
     last,
   });
 }

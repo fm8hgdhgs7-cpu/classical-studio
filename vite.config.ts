@@ -39,7 +39,15 @@ export default defineConfig({
       },
       workbox: {
         // The whole app (including the PDF.js worker) is precached: it opens with no connection.
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        // PDF.js decoders and standard fonts too, so scanned scores open offline;
+        // the large CJK character maps are cached on first use instead.
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,wasm,pfb,ttf,icc}'],
+        globIgnores: ['pdfjs/cmaps/**'],
+        runtimeCaching: [{
+          urlPattern: /\/pdfjs\/cmaps\//,
+          handler: 'CacheFirst',
+          options: { cacheName: 'pdfjs-cmaps', expiration: { maxEntries: 200 } },
+        }],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: 'index.html',
       },
